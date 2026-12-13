@@ -542,7 +542,7 @@ $('#huntForm').onsubmit = async e => {
   if (S.mode === 'bairros') {
     if (!S.city) { toast('Escolha a cidade acima primeiro.'); $('#cityIn').focus(); return; }
     await loadBairros();
-    if (!S.bairros.length) { toast('Não achei bairros para essa cidade. Use “Cidade inteira”.'); return; }
+    if (!S.bairros.length) { toast('Não consegui montar a lista de bairros agora. Tente de novo em instantes ou use “Cidade inteira”.'); return; }
     if (!S.bsel.size) { toast('Escolha pelo menos um bairro'); return; }
   }
   const btn = $('#goBtn'); btn.disabled = true; btn.textContent = 'LIGANDO RADAR…';
@@ -641,16 +641,17 @@ async function loadBairros_() {
   const c = S.city;
   if (!c) { const typed = $('#cityIn').value.trim(); $('#blist').innerHTML = '<div class="bload">' + (typed.length >= 2 ? '⌛ Procurando a cidade…' : 'Escolha a cidade acima primeiro.') + '</div>'; $('#bfoot').innerHTML = ''; if (typed.length >= 2) ensureCity(); return; }
   if (S.bairrosFor === c.label) { drawBairros(); return; }
-  $('#blist').innerHTML = '<div class="bload">⌛ Buscando os bairros de ' + esc(c.label.split(',')[0]) + ' no OpenStreetMap…</div>';
+  $('#blist').innerHTML = '<div class="bload">⌛ Buscando os bairros de <b>' + esc(c.label.split(',')[0]) + '</b> no OpenStreetMap…<br><br><b>Primeira vez nesta cidade:</b> leva de 20 s a 2 min (cidade grande demora mais). Depois fica salvo no seu computador e abre na hora.</div>';
   try { S.bairros = await api('GET', `/api/bairros?city=${encodeURIComponent(c.label)}&lat=${c.lat}&lon=${c.lon}`); S.bairrosFor = c.label; }
   catch (e) { S.bLoad = null; $('#blist').innerHTML = '<div class="bload">Não consegui os bairros: ' + esc(e.message) + '</div>'; return; }
   S.bsel = new Set(S.bairros.map(b => b.name)); drawBairros();
+  if (S.bairros.length && S.bairros.every(b => b.kind === 'zona')) toast('O mapa livre não tem os bairros desta cidade: dividi a cidade em zonas numeradas.');
   if (S.bairros.length) map.flyToBounds(S.bairros.map(b => [b.lat, b.lon]), { padding: [40, 40], duration: 1.2 });
 }
 function drawBairros() {
   if (S.mode !== 'bairros') return;
   const q = S.bq.toLowerCase(), list = S.bairros.filter(b => !q || b.name.toLowerCase().includes(q));
-  $('#blist').innerHTML = S.bairros.length ? list.map(b => `<label class="${S.bsel.has(b.name) ? 'on' : ''}"><input type="checkbox" data-b="${esc(b.name)}" ${S.bsel.has(b.name) ? 'checked' : ''}>${esc(b.name)}</label>`).join('') || '<div class="bload">Nenhum bairro com esse nome.</div>' : '<div class="bload">Não achei bairros para essa cidade. Use “Cidade inteira”.</div>';
+  $('#blist').innerHTML = S.bairros.length ? list.map(b => `<label class="${S.bsel.has(b.name) ? 'on' : ''}"><input type="checkbox" data-b="${esc(b.name)}" ${S.bsel.has(b.name) ? 'checked' : ''}>${esc(b.name)}</label>`).join('') || '<div class="bload">Nenhum bairro com esse nome.</div>' : '<div class="bload">Não consegui montar a lista de bairros agora. Tente de novo em instantes ou use “Cidade inteira”.</div>';
   const n = S.bsel.size, kw = Math.max(1, S.kw.length || 1), d = +$('#depth').value, mins = Math.max(1, Math.round(n * kw * d * 25 / 60));
   $('#bfoot').innerHTML = `<span><b>${n}</b> de ${S.bairros.length} bairros</span><span>até ~${fmt(n * kw * d * 20)} lugares · ~${mins} min</span>`;
   renderZones();
@@ -1078,3 +1079,9 @@ function showUpdate() {
 }
 $('#updBtn').onclick = showUpdate;
 api('GET', '/api/update?check=1').then(u => { S.upd = u; paintUpd(); }).catch(() => {});
+
+/* botão de iniciar flutua no centro do mapa quando dá para começar (tem o que caçar e a cidade) */
+setInterval(() => {
+  const b = $('#goBtn'); if (!b) return;
+  b.hidden = !((S.kw.length || $('#kwIn').value.trim()) && ($('#cityIn').value.trim() || S.city));
+}, 300);

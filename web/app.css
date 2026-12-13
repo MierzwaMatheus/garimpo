@@ -494,3 +494,8 @@ ul.terms b{color:var(--ink)}ul.terms code{font-family:var(--mono);font-size:12px
 .bhead .lnk.on{color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);border-radius:8px}
 .leaflet-container.boxsel{cursor:crosshair}
 .bhead{flex-wrap:wrap;row-gap:4px}.bhead .search.mini{flex:1 1 100%;min-width:0}.bhead .lnk{white-space:nowrap}
+
+/* botão de iniciar flutua no centro do mapa */
+.go.float{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:700;padding:20px 38px;font-size:15px;white-space:nowrap}
+.go.float:hover{transform:translate(-50%,-52%)}
+.go.float[hidden],.scanning .go.float{display:none}

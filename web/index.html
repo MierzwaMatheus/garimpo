@@ -81,7 +81,6 @@
         <label class="tg"><input type="checkbox" id="optSites" checked><i></i>E-mails &amp; redes</label>
         <label class="tg"><input type="checkbox" id="optRev"><i></i>Ler avaliações</label>
       </div>
-      <button class="go" id="goBtn" type="submit">INICIAR VARREDURA</button>
     </form>
     <section class="panel history">
       <header><h3>☰ Caçadas</h3><span class="mono" style="font-size:11px;color:var(--ink3)" id="hCount"></span></header>
@@ -101,6 +100,7 @@
       </div>
       <div class="panel mapwrap">
         <div id="map"></div>
+        <button class="go float" id="goBtn" type="submit" form="huntForm" hidden>INICIAR VARREDURA</button>
         <div class="radar"><div class="rings"></div><div class="cross"></div><div class="sw"></div></div>
         <div class="scanlabel">VARRENDO</div>
         <div class="legend"><span><i style="background:var(--hot)"></i>🔥 quente</span><span><i style="background:var(--warm)"></i>morno</span><span><i style="background:var(--cold)"></i>frio</span></div>

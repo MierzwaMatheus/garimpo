@@ -9,7 +9,7 @@ Servidor local (só biblioteca padrão) que:
 
 Rode:  python3 garimpo.py      →  http://localhost:7777
 """
-import csv, hashlib, io, json, os, queue, re, shutil, sqlite3, subprocess, sys, tempfile, threading, time
+import csv, math, hashlib, io, json, os, queue, re, shutil, sqlite3, subprocess, sys, tempfile, threading, time
 import unicodedata, urllib.error, urllib.parse, urllib.request
 import base64, hmac, secrets, webbrowser
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -646,12 +646,34 @@ def bairros(city, lat, lon):
     if os.path.exists(cache):
         with open(cache) as f:
             return json.load(f)
-    query = (f'[out:json][timeout:90];is_in({float(lat)},{float(lon)})->.x;'
-             'area.x["admin_level"="8"]["boundary"="administrative"]->.a;'
-             'node["place"~"^(suburb|neighbourhood|quarter)$"](area.a);out;')
-    els, err = overpass(query), "nenhum servidor respondeu a tempo"
-    if els is None:
-        raise RuntimeError(f"OpenStreetMap não respondeu: {err}")
+    lat, lon = float(lat), float(lon)
+    queries = [
+        # 1) nós de bairro dentro do município
+        (f'[out:json][timeout:90];is_in({lat},{lon})->.x;area.x["admin_level"="8"]["boundary"="administrative"]->.a;'
+         'node["place"~"^(suburb|neighbourhood|quarter)$"](area.a);out;'),
+        # 2) mais largo: nós, áreas e limites administrativos de bairro (níveis 9–11)
+        (f'[out:json][timeout:90];is_in({lat},{lon})->.x;area.x["admin_level"="8"]["boundary"="administrative"]->.a;'
+         '(node["place"~"^(suburb|neighbourhood|quarter|city_block)$"](area.a);way["place"~"^(suburb|neighbourhood|quarter)$"](area.a);'
+         'relation["place"~"^(suburb|neighbourhood|quarter)$"](area.a);relation["boundary"="administrative"]["admin_level"~"^(9|10|11)$"](area.a););out center;'),
+    ]
+    els = None
+    for qy in queries + queries[:1]:   # a 1ª consulta ganha uma segunda chance (servidores gratuitos oscilam)
+        els = overpass(qy)
+        if els:
+            break
+    out = None
+    if els:
+        out = _parse_bairros(els, city)
+    if not out:
+        out = _grade_zonas(lat, lon)   # cidade sem bairros no OpenStreetMap: divide a cidade em zonas para nunca ficar sem opção
+    if out is None:
+        raise RuntimeError("OpenStreetMap não respondeu agora. Tente de novo em instantes (os servidores gratuitos às vezes demoram).")
+    with open(cache, "w") as f:
+        json.dump(out, f, ensure_ascii=False)
+    return out
+
+
+def _parse_bairros(els, city):
     city0 = fold((city or "").split(",")[0])
     rank = {"suburb": 0, "quarter": 1, "neighbourhood": 2}
     best = {}
@@ -669,9 +691,27 @@ def bairros(city, lat, lon):
             best[k] = (rank.get(kind, 9), {"name": name, "lat": round(c["lat"], 6), "lon": round(c["lon"], 6), "kind": kind})
     out = [v[1] for v in best.values()]
     main = [b for b in out if b["kind"] == "suburb"]
-    out = sorted(main if len(main) >= 5 else out, key=lambda b: fold(b["name"]))
-    with open(cache, "w") as f:
-        json.dump(out, f, ensure_ascii=False)
+    return sorted(main if len(main) >= 15 else out, key=lambda b: fold(b["name"]))
+
+
+
+def _grade_zonas(lat, lon):
+    """Sem bairros no mapa: pega o contorno do município e divide em zonas numeradas (~2,5 km; no máximo 60)."""
+    q = (f'[out:json][timeout:60];is_in({lat},{lon})->.x;area.x["admin_level"="8"]["boundary"="administrative"]->.a;rel(pivot.a);out bb;')
+    els = overpass(q, wait=70)
+    bb = next((e.get("bounds") for e in (els or []) if e.get("bounds")), None)
+    if not bb:
+        return None if els is None else []
+    la0, la1, lo0, lo1 = bb["minlat"], bb["maxlat"], bb["minlon"], bb["maxlon"]
+    km_h, km_w = (la1 - la0) * 111.0, (lo1 - lo0) * 111.0 * math.cos(math.radians((la0 + la1) / 2))
+    step = 2.5
+    while (math.ceil(km_h / step) * math.ceil(km_w / step)) > 60:
+        step *= 1.25
+    nh, nw = max(1, math.ceil(km_h / step)), max(1, math.ceil(km_w / step))
+    out = []
+    for i in range(nh):
+        for j in range(nw):
+            out.append({"name": f"Zona {len(out) + 1}", "lat": round(la0 + (i + .5) * (la1 - la0) / nh, 6), "lon": round(lo0 + (j + .5) * (lo1 - lo0) / nw, 6), "kind": "zona"})
     return out
 
 
