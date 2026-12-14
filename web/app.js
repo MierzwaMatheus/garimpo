@@ -9,7 +9,7 @@ const bairroOf = l => (l.data._bairro || l.data.complete_address?.borough || '')
 const TEMP = { quente: 'var(--hot)', morno: 'var(--warm)', frio: 'var(--cold)' };
 const TEMPHEX = { quente: '#ff4d6d', morno: '#ffb03b', frio: '#5b8cff' };
 const PIPE = { novo: ['Novo', '#a9b3cf'], contatado: ['Contatado', '#2ef2ff'], negociando: ['Negociando', '#ffcf4a'], fechado: ['Fechado', '#3dffa8'], descartado: ['Descartado', '#ff4d6d'] };
-const GAP_TAGS = ['Sem site', 'Só rede social', 'Só plataforma', 'Sem Instagram', 'Nota baixa', 'Nota mediana', 'Invisível', 'Pouca prova social', 'Perfil incompleto', 'Sem fotos'];
+const GAP_TAGS = ['Sem site', 'Só rede social', 'Só plataforma', 'Sem descrição', 'Nota baixa', 'Nota mediana', 'Invisível', 'Pouca prova social', 'Perfil incompleto', 'Sem fotos'];
 const CAP_TAGS = ['WhatsApp', 'Telefone', 'E-mail', 'Grande', 'Movimentado'];
 const SUGS = ['hamburgueria', 'dentista', 'clínica de estética', 'barbearia', 'pet shop', 'academia', 'imobiliária', 'advogado', 'pizzaria', 'salão de beleza'];
 
@@ -345,7 +345,7 @@ function renderIntel() {
   el.innerHTML = `
     <div class="panel insight"><div><div class="big">${hot.length}</div><small class="mono" style="color:var(--ink3)">LEADS QUENTES</small></div>
       <ul><li><b>${Math.round(100 * noSite / n)}%</b>não têm site próprio: venda de site/landing é o caminho</li>
-      <li><b>${tc['Sem Instagram'] || 0}</b>sem Instagram encontrado</li>
+      <li><b>${tc['Sem descrição'] || 0}</b>sem descrição no Google</li>
       <li><b>${(tc['Nota baixa'] || 0) + (tc['Nota mediana'] || 0)}</b>precisam de gestão de reputação</li>
       <li><b>R$ ${fmt(ticket)}/mês</b>potencial se fechar todos os quentes a R$ 800</li></ul></div>
     <div class="panel chart"><h3>◭ Distribuição de score</h3><p class="sub">Quantos leads em cada faixa. A partir de 65 o lead é quente; de 45 a 64, morno.</p>${hist}</div>
@@ -720,7 +720,7 @@ const FIX = {
   'Sem site': 'Criar um site próprio e colocar no perfil do Google.',
   'Só rede social': 'Trocar o link do Google (hoje vai pro Instagram/Facebook) por um site próprio.',
   'Só plataforma': 'Ter um canal próprio além do iFood/link de cardápio: site com pedido ou agendamento.',
-  'Sem Instagram': 'Colocar o Instagram no site e no perfil do Google (o radar não achou).',
+  'Sem descrição': 'Escrever a descrição do perfil no Google com as palavras que o cliente pesquisa.',
   'Sem e-mail': 'Deixar um e-mail de contato visível no site.',
   'Nota baixa': 'Responder todas as avaliações negativas e rodar uma campanha de avaliações com clientes felizes.',
   'Nota mediana': 'Rotina de pedir avaliação aos clientes satisfeitos para passar de 4,5.',

@@ -30,10 +30,9 @@ def areas(d, i):
                           f"{d.get('category')} {d.get('categories')} {d.get('title')}", re.I))
     delivery = bool(re.search(r"delivery|entrega", f"{d.get('category')} {d.get('categories')} {d.get('title')}", re.I)) or kind == "plataforma"
 
-    g = 100 - (30 if not photo else 0) - (20 if not hours else 0) - (25 if not insta else 0) - (10 if not desc else 0)
+    g = 100 - (30 if not photo else 0) - (25 if not hours else 0) - (25 if not desc else 0)
     av = clamp(round(clamp((rating - 3) / 2 * 60, 0, 60) + clamp(math.log10(reviews + 1) / math.log10(500) * 40, 0, 40))) if reviews else 5
     st = {"próprio": 100, "plataforma": 40, "rede social": 25}.get(kind, 0)
-    ig = 100 if insta else 0
     ia = clamp((40 if kind == "próprio" else 10 if kind != "nenhum" else 0) + (30 if reviews >= 100 else 15 if reviews >= 30 else 0)
                + (15 if desc or d.get("categories") else 0) + (15 if hours else 0))
 
@@ -44,11 +43,9 @@ def areas(d, i):
         {"key": "google", "nome": "Perfil no Google", "nota": clamp(g),
          "vimos": notes([("Sem fotos no perfil" if not photo else "Tem foto de capa"),
                          ("Horário de funcionamento não preenchido" if not hours else "Horário preenchido"),
-                         ("Instagram não conectado ao Google Meu Negócio" if not insta else "Instagram encontrado"),
-                         ("Sem descrição do negócio" if not desc else None)]),
+                         ("Sem descrição do negócio" if not desc else "Descrição preenchida")]),
          "fazer": notes(["Subir fotos recentes" + (" dos pratos, do ambiente e do cardápio" if food else " do espaço e do trabalho") if not photo else None,
                          "Preencher os horários, inclusive feriados" if not hours else None,
-                         "Conectar o Instagram no perfil do Google Meu Negócio" if not insta else None,
                          "Escrever uma descrição com as palavras que o cliente pesquisa" if not desc else None,
                          "Postar novidades no perfil toda semana, o Google valoriza perfil ativo"])},
         {"key": "avaliacoes", "nome": "Avaliações e reputação", "nota": av,
@@ -64,17 +61,13 @@ def areas(d, i):
          "fazer": notes(["Ter um site próprio rápido, com " + ("cardápio, reserva e pedido" if food else "serviços, fotos e botão de WhatsApp") if kind != "próprio" else
                          "Revisar se o site carrega rápido no celular e tem o endereço e o WhatsApp bem visíveis",
                          "Colocar o link do site no perfil do Google", "Usar no site as palavras que o cliente da região pesquisa"])},
-        {"key": "instagram", "nome": "Instagram", "nota": ig,
-         "vimos": ["Instagram encontrado e ligado ao negócio" if insta else "Não encontramos o Instagram ligado ao perfil do Google"],
-         "fazer": notes(["Conectar o Instagram ao Google Meu Negócio e ao site" if not insta else "Manter a bio com o link de pedido, reserva ou WhatsApp",
-                         "Postar com frequência fotos reais" + (" dos pratos" if food else " do trabalho") + " e depoimentos de clientes"])},
         {"key": "ia", "nome": "ChatGPT e buscas por IA", "nota": ia,
          "vimos": ["O ChatGPT e o Google indicam negócios que têm site, boas avaliações e informações completas"],
          "fazer": ["Ter site próprio com textos claros sobre o que vocês fazem e onde atendem",
                    "Aumentar o número de avaliações e manter a nota alta",
                    "Manter nome, endereço, telefone e horário iguais em todos os lugares"]},
     ]
-    weights = {"google": 25, "avaliacoes": 25, "site": 20, "instagram": 15, "ia": 15}
+    weights = {"google": 30, "avaliacoes": 20, "site": 30, "ia": 20}
     total = round(sum(a["nota"] * weights[a["key"]] for a in out) / 100)
     return out, total, food, delivery
 
@@ -143,29 +136,27 @@ def render(d, i, peers, pf, ai=None, logo="", city="", when=None):
             rank_html = f"""<div class="rank"><div class="pos">#{pos}</div><div><b>de {len(allp)} {e(cat.lower() or 'negócios')} analisados{(' em ' + e(city)) if city else ''}</b>
 <p>Posição pela força no Google (nota combinada com quantidade de avaliações). O líder é <b>{e(lead.get('title') or 'outro negócio')}</b>.</p></div></div>"""
     checks = [("Fotos no perfil", bool(d.get("thumbnail"))), ("Horário preenchido", bool(d.get("open_hours"))),
-              ("Site próprio", i.get("site_kind") == "próprio"), ("Instagram conectado", bool(i.get("instagram"))),
+              ("Site próprio", i.get("site_kind") == "próprio"), ("Descrição no perfil", bool(d.get("descriptions") or d.get("about"))),
               ("Mais de 100 avaliações", reviews >= 100), ("Nota 4,5 ou mais", rating >= 4.5), ("WhatsApp no perfil", bool(i.get("wa")))]
     acao = "reservar a mesa ou pedir delivery" if food and not delivery else "fazer o pedido" if food else "agendar ou chamar no WhatsApp"
     resumo = ai.get("resumo") or (
-        f"Analisamos a presença digital de {name} com base nos dados públicos do Google. "
+        f"Analisei a presença digital de {name} com base nos dados públicos do Google. "
         + ("A base é boa e o cliente aprova o trabalho de vocês. " if rating >= 4.5 and reviews >= 50 else "")
         + "Abaixo estão os pontos que mais influenciam quem pesquisa no Google e no ChatGPT antes de escolher onde "
-        + ("comer" if food else "comprar") + ", e o que dá para ajustar já.")
+        + ("comer" if food else "ir") + ", e o que dá para ajustar já.")
     plano = ai.get("plano") or [
-        "Semana 1: completar o perfil do Google (fotos, horário, descrição e Instagram conectado)",
+        "Semana 1: completar o perfil do Google (fotos, horário, descrição e categorias certas)",
         "Semana 2: começar a rotina de avaliações com QR code e brinde" + (" e disparo para quem já comprou" if delivery else ""),
-        "Semana 3: colocar no ar um site ou link da bio conectado ao Google, com " + ("reserva e pedido" if food else "WhatsApp e serviços"),
-        "Semana 4: postar novidades no Google e no Instagram e medir as ligações, rotas e cliques no WhatsApp"]
+        "Semana 3: colocar no ar um site próprio ligado ao Google, com " + ("cardápio, reserva e pedido" if food else "serviços, fotos e botão de WhatsApp"),
+        "Semana 4: postar novidades no perfil do Google e medir as ligações, rotas e cliques no WhatsApp"]
     wa = re.sub(r"\D", "", pf.get("me_whatsapp") or "")
     site_label = re.sub(r"^https?://(www\.)?", "", pf.get("me_site") or "").rstrip("/")
     wa_txt = f"Oi {pf.get('me_name')}! Vi o diagnóstico da {name} e quero saber mais."
-    services = [("📍", "Posicionamento no Google", "Perfil completo, otimizado e ativo para aparecer nas buscas da região e no ChatGPT."),
-                ("🔗", "Link da bio conectado ao Google", f"Uma página bonita onde o cliente consegue {acao}, com ofertas do dia e avaliação no Google."),
-                ("🌐", "Site próprio", "Rápido, feito para o celular e com o texto que o Google e o ChatGPT usam para indicar negócios."),
-                ("🎯", "Tráfego pago", "Anúncios" + (" para restaurantes e delivery" if food else "") + " focados em quem está perto e com fome de comprar."),
-                ("📸", "Fotografia" + (" e cardápio" if food else ""), "Fotos profissionais que vendem no Google, no Instagram e" + (" no cardápio." if food else " no site."))]
+    services = [("🌐", "Site próprio", f"Rápido, feito para o celular, ligado ao Google e com o botão para o cliente {acao}."),
+                ("📍", "Google Meu Negócio completo", "Perfil com fotos, horário, descrição e categorias certas para aparecer nas buscas da região e no ChatGPT."),
+                ("⭐", "Rotina de avaliações", "QR code no balcão e mensagem pronta para pedir avaliação no fim de cada atendimento.")]
     if pf.get("me_method"):
-        services.append(("🚀", pf["me_method"], pf.get("me_method_desc") or "Nosso método para vender mais com canal próprio."))
+        services.append(("🚀", pf["me_method"], pf.get("me_method_desc") or "Meu método para vender mais com canal próprio."))
     area_html = "".join(f"""<div class="area"><div class="ah"><h3>{e(a['nome'])}</h3><span class="pill" style="background:{status(a['nota'])[1]}">{status(a['nota'])[0]} · {a['nota']}</span></div>
 <div class="cols"><div><h5>O que vimos</h5><ul>{''.join(f'<li>{e(x)}</li>' for x in a['vimos'])}</ul></div>
 <div><h5>O que fazer</h5><ul class="do">{''.join(f'<li>{e(x)}</li>' for x in a['fazer'][:4])}</ul></div></div>
@@ -220,16 +211,16 @@ footer{{padding:16px 36px;font-size:11.5px;color:#8a90a0;text-align:center}}
 <div class="hero"><div>{f'<div class="ph" style="background-image:url({e(thumb)})"></div>' if thumb else ''}<span class="tag">Diagnóstico gratuito</span>
 <h1>{e(name)}</h1><p class="sub">{e(cat)}{(' · ' + e(city)) if city else ''}<br>Como o seu negócio aparece hoje no Google e no ChatGPT</p></div>
 <div>{gauge(total)}<div class="gcap">Nota de presença digital</div></div></div>
-<section><h2><small>Resumo</small>O que encontramos</h2><p class="resumo">{e(resumo)}</p>
+<section><h2><small>Resumo</small>O que encontrei</h2><p class="resumo">{e(resumo)}</p>
 <div class="checks">{''.join(f'<div class="chk"><i style="background:{OK if ok else BAD}">{"✓" if ok else "✕"}</i>{e(n)}</div>' for n, ok in checks)}</div></section>
 <section><div class="grid2"><div><h2><small>Raio X</small>Nota por área</h2>{bars(ars)}</div>
 <div><h2><small>Concorrência</small>Vocês x região</h2>{cmp_html or '<p class="sub">Ainda não temos concorrentes suficientes da mesma categoria nesta região para comparar.</p>'}</div></div>{rank_html}</section>
-<section class="why"><h2><small style="color:#ff8a90">Por que agora</small>A busca mudou</h2><p>Tem crescido muito a busca por {'restaurantes' if food else 'negócios locais'} direto no Google e no ChatGPT. Quem tem perfil completo, site próprio e muitas avaliações aparece primeiro e é indicado pela inteligência artificial. Quem não tem, fica invisível, principalmente nas épocas de mais venda.</p></section>
+<section class="why"><h2><small style="color:#ff8a90">Por que agora</small>A busca mudou</h2><p>Tem crescido muito a busca por {'restaurantes' if food else 'negócios locais'} direto no Google e no ChatGPT. Quem tem perfil completo no Google, site próprio e muitas avaliações aparece primeiro e é indicado pela inteligência artificial. Quem não tem, fica invisível.</p></section>
 <section><h2><small>Ponto a ponto</small>O que dá para melhorar</h2>{area_html}</section>
 <section><h2><small>Primeiros 30 dias</small>Plano de ação sugerido</h2><ul class="plan">{''.join(f'<li>{e(x)}</li>' for x in plano[:6])}</ul></section>
-<section><h2><small>{e(pf.get('me_agency'))}</small>Como podemos ajudar</h2><div class="svc">{''.join(f'<div class="sv"><em>{a}</em><b>{e(b)}</b><span>{e(c)}</span></div>' for a, b, c in services)}</div>
-{f'<p class="example">Exemplo de link da bio conectado ao Google de um cliente nosso: <a href="{e(pf.get("me_link"))}">{e(pf.get("me_link"))}</a></p>' if food and pf.get('me_link') else ''}</section>
-<div class="cta"><h2>Quer ajuda para colocar isso em prática?</h2><p>{('Somos de ' + e(pf.get('me_city')) + ' e trabalhamos com vários negócios da região. ') if pf.get('me_city') else ''}Fica aqui a nossa sugestão, e se em algum momento fizer sentido, estamos à disposição para somar.</p>
+<section><h2><small>{e(pf.get('me_agency') or pf.get('me_name'))}</small>Como posso ajudar</h2><div class="svc">{''.join(f'<div class="sv"><em>{a}</em><b>{e(b)}</b><span>{e(c)}</span></div>' for a, b, c in services)}</div>
+{f'<p class="example">Veja um trabalho meu: <a href="{e(pf.get("me_link"))}">{e(pf.get("me_link"))}</a></p>' if pf.get('me_link') else ''}</section>
+<div class="cta"><h2>Quer ajuda para colocar isso em prática?</h2><p>{('Sou de ' + e(pf.get('me_city')) + ' e atendo vários negócios da região. ') if pf.get('me_city') else ''}Fica aqui a sugestão, e se em algum momento fizer sentido, estou à disposição para ajudar.</p>
 <div class="btns">{f'<a class="b1" href="https://wa.me/{wa}?text={e(wa_txt)}">Falar no WhatsApp</a>' if wa else ''}{f'<a class="b2" href="{e(pf.get("me_instagram"))}">Instagram @{e(pf.get("me_instagram","").rstrip("/").split("/")[-1])}</a>' if pf.get('me_instagram') else ''}{f'<a class="b2" href="{e(pf.get("me_site"))}">{e(site_label)}</a>' if pf.get('me_site') else ''}</div></div>
 <footer>Diagnóstico feito com base em dados públicos do Google em {when.strftime('%d/%m/%Y')}. Os números podem mudar a cada dia.</footer>
 </div></body></html>"""
