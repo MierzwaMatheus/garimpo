@@ -1545,6 +1545,7 @@ def write_diag(r):
 
 
 _publish_lock = threading.Lock()
+PUB = {"last": 0.0, "pending": True}
 
 
 def publish():
@@ -1553,6 +1554,19 @@ def publish():
     if not dest:
         return True
     with _publish_lock:
+        if dest.startswith("vercel:"):  # vercel:<pasta da config da CLI>, projeto já ligado em data/diagnosticos/.vercel
+            vj = os.path.join(DIAG_DIR, "vercel.json")
+            if not os.path.isfile(vj):
+                with open(vj, "w") as f:
+                    json.dump({"trailingSlash": True, "headers": [{"source": "/(.*)", "headers": [
+                        {"key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive"}]}]}, f)
+            args = ["vercel", "deploy", "--prod", "--yes", "--cwd", DIAG_DIR]
+            if dest[7:]:
+                args[1:1] = ["--global-config", os.path.expanduser(dest[7:])]
+            p = subprocess.run(args, capture_output=True, text=True, timeout=600)
+            if p.returncode:
+                log(f"publicar diagnósticos (vercel): {(p.stderr or p.stdout)[-300:]}")
+            return p.returncode == 0
         p = subprocess.run(["rsync", "-az", "--exclude", "_assets", "--", DIAG_DIR + "/", dest],
                            capture_output=True, text=True, timeout=300)
         if p.returncode:
@@ -1572,9 +1586,15 @@ def diag_worker():
                     write_diag(r)
                 except Exception as e:
                     log(f"diag {r['key']}: {e}")
-            if rows and publish():
-                for r in rows:
-                    emit("lead", lead_out(q("SELECT * FROM leads WHERE key=?", (r["key"],), one=True)))
+            if rows:
+                PUB["pending"] = True
+            gap = 600 if profile().get("diag_publish", "").startswith("vercel:") else 0  # cada deploy na Vercel conta no limite diário
+            if PUB["pending"] and time.time() - PUB["last"] >= gap:
+                PUB["last"] = time.time()
+                if publish():
+                    PUB["pending"] = False
+            for r in rows:
+                emit("lead", lead_out(q("SELECT * FROM leads WHERE key=?", (r["key"],), one=True)))
         except Exception as e:
             log(f"diag_worker: {e}")
 
