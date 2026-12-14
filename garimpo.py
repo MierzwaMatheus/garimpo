@@ -270,7 +270,7 @@ def me_where(pf, perto):
 FOOD = re.compile(r"restaur|hamburg|burger|pizz|lanch|bar\b|boteco|pub\b|cervej|choper|chope|cafe|cafeteria|padaria|"
                   r"confeit|doce|sorvet|acai|açaí|sushi|japon|churras|grill|espeto|pastel|marmit|comida|cozinha|bistr|"
                   r"delivery|food|gastr|petisc|lanche|xis|cachorro|hot dog|tapioca|crepe|esfih|árabe|arabe|mexic|parrilla", re.I)
-AUTO = re.compile(r"mec[aâ]nic|oficina|auto ?center|funilar|auto ?el[eé]tric|pneu|borrach|retific|escapamento|suspens|alinhamento|moto|ve[ií]cul|autom", re.I)
+AUTO = re.compile(r"mec[aâ]nic|oficina|auto ?center|funilar|auto ?el[eé]tric|pneu|borrach|retific|escapamento|suspens|alinhamento|moto|ve[ií]cul|autom|autope|pintura automotiva|guincho", re.I)
 AUTO_CASE = "https://www.mmlo.app/portfolio/ramirez-oficina"
 AUTO_PROVA = ["Trabalho bastante com oficina: fiz a marca, o site e o sistema de ordens de serviço da Ramirez Oficina, e o sistema da Samurai, que é de motos.",
               "Oficina é o que eu mais atendo: fiz a marca e o sistema da Ramirez Oficina e o sistema da Samurai, uma oficina de motos."]
