@@ -52,6 +52,8 @@ def lacunas(d, i):
 def main():
     dest = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "exports", "abordagem.html")
     c = sqlite3.connect(os.path.join(ROOT, "data", "garimpo.db"))
+    mp = os.path.join(ROOT, "data", "marca.json")  # nota 0 a 3 de cuidado com a marca, dada olhando a foto de capa do Google
+    marca = json.load(open(mp)) if os.path.isfile(mp) else {}
     c.row_factory = sqlite3.Row
     cards = []
     hunt = sys.argv[2] if len(sys.argv) > 2 else None
@@ -69,8 +71,10 @@ def main():
                       "tel": d.get("phone", ""), "num": i.get("tel"), "celular": bool(i.get("mobile")),
                       "rev": i.get("reviews") or 0, "rat": i.get("rating") or 0, "gaps": lacunas(d, i),
                       "maps": d.get("link", ""), "diag": url, "msg1": i.get("pitch", ""), "msg2": segunda,
-                      "msg3": acompanhamento(d) if g.is_auto(d.get("category", ""), d, d.get("title", "")) else ""})
-    cards.sort(key=lambda x: (-x["celular"], -x["nota"]))
+                      "marca": marca.get(r["key"]), "insta": bool(i.get("instagram")), "msg3": acompanhamento(d) if g.is_auto(d.get("category", ""), d, d.get("title", "")) else ""})
+    # 1º quem cuida da marca (nota visual, Instagram conta como sinal), depois celular, depois a nota do foco
+    cards.sort(key=lambda x: (-((x["marca"] if x["marca"] is not None else 1) + (0.5 if x["insta"] else 0)), -x["celular"], -x["nota"]))
+    SELO = {3: ("marca forte", "m3"), 2: ("marca ok", "m2"), 1: ("marca fraca", "m1"), 0: ("sem foto própria", "m0")}
     e = lambda s: html.escape(str(s), quote=True)
     items = []
     for n, x in enumerate(cards, 1):
@@ -80,7 +84,7 @@ def main():
 <header><span class="n">{n}</span><div class="t"><h2>{e(x['nome'])}</h2>
 <p>{e(x['cat'])}{' · ' + e(x['bairro']) if x['bairro'] else ''} · {x['rev']} avaliações, nota {nota}</p></div>
 <label class="ok"><input type="checkbox"> enviado</label></header>
-<div class="tags">{''.join(f'<span>{e(t)}</span>' for t in x['gaps'])}{'' if x['celular'] else '<span class="fixo">telefone fixo: pode não ter WhatsApp</span>'}</div>
+<div class="tags">{f'<span class="{SELO[x["marca"]][1]}">{SELO[x["marca"]][0]}</span>' if x['marca'] is not None else ''}{'<span class="m2">tem Instagram</span>' if x['insta'] else ''}{''.join(f'<span>{e(t)}</span>' for t in x['gaps'])}{'' if x['celular'] else '<span class="fixo">telefone fixo: pode não ter WhatsApp</span>'}</div>
 <div class="acts"><a class="wa" href="{e(wa)}" target="_blank" rel="noopener">Abrir no WhatsApp · {e(x['tel'])}</a>
 <a href="{e(x['maps'])}" target="_blank" rel="noopener">Google Maps</a>{f'<a href="{e(x["diag"])}" target="_blank" rel="noopener">Diagnóstico</a>' if x['diag'] else ''}</div>
 <div class="msg"><div class="mh"><b>1ª mensagem</b><button data-copy="m1">Copiar</button></div><pre id="m1">{e(x['msg1'])}</pre></div>
@@ -102,6 +106,7 @@ main{{max-width:860px;margin:0 auto;padding:16px;display:grid;gap:14px}}
 .t{{flex:1;min-width:0}}h2{{margin:0;font-size:16px}}.t p{{margin:2px 0 0;color:var(--mut);font-size:13px}}
 .ok{{flex:none;font-size:13px;display:flex;gap:6px;align-items:center;cursor:pointer}}
 .tags{{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}}.tags span{{font-size:12px;background:#efe9dc;border-radius:20px;padding:2px 9px}}
+.tags .m3{{background:#1d1b16;color:#f4f1ea}}.tags .m2{{background:#dbe7d3}}.tags .m1{{background:#efe9dc;color:var(--mut)}}.tags .m0{{background:#eee;color:#999}}
 .tags .fixo{{background:#fde7d6;color:var(--acc)}}
 .acts{{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}}.acts a{{font-size:13px;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;text-decoration:none}}
 .acts a.wa{{background:var(--wa);color:#fff;border-color:var(--wa);font-weight:600}}
