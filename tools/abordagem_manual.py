@@ -13,6 +13,20 @@ sys.path.insert(0, ROOT)
 import garimpo as g  # noqa: E402  (só funções; o servidor não sobe no import)
 
 
+SAMURAI = "https://www.mmlo.app/portfolio/samurai-gestao-de-oficina"
+
+
+def acompanhamento(d):
+    """Conversa de acompanhamento para oficina: o sistema entra depois do site."""
+    moto = "moto" in f"{d.get('category')} {d.get('categories')} {d.get('title')}".lower()
+    v = "da moto" if moto else "do carro"
+    return ("Aproveitando: além do site, eu também faço sistema pra oficina. "
+            f"Na Samurai, que é de motos, o orçamento sai na hora no tablet, com as fotos {v}, e vira ordem de serviço com um clique. "
+            "As fotos de entrada e saída vão junto na OS, e isso quase acabou com a discussão de peça faltando ou que chegou quebrada. "
+            "Na Ramirez ainda tem a fila da oficina na TV, atualizando sozinha.\n\n"
+            f"Se quiser, te mostro funcionando em 15 minutos, sem compromisso. Dá uma olhada: {SAMURAI}")
+
+
 def nota_foco(d, i):
     rev, rat = int(i.get("reviews") or 0), float(i.get("rating") or 0)
     s = 30 if i["site_kind"] == "nenhum" else 22
@@ -54,7 +68,8 @@ def main():
                       "bairro": (d.get("complete_address") or {}).get("borough", "") if isinstance(d.get("complete_address"), dict) else "",
                       "tel": d.get("phone", ""), "num": i.get("tel"), "celular": bool(i.get("mobile")),
                       "rev": i.get("reviews") or 0, "rat": i.get("rating") or 0, "gaps": lacunas(d, i),
-                      "maps": d.get("link", ""), "diag": url, "msg1": i.get("pitch", ""), "msg2": segunda})
+                      "maps": d.get("link", ""), "diag": url, "msg1": i.get("pitch", ""), "msg2": segunda,
+                      "msg3": acompanhamento(d) if g.is_auto(d.get("category", ""), d, d.get("title", "")) else ""})
     cards.sort(key=lambda x: (-x["celular"], -x["nota"]))
     e = lambda s: html.escape(str(s), quote=True)
     items = []
@@ -70,6 +85,7 @@ def main():
 <a href="{e(x['maps'])}" target="_blank" rel="noopener">Google Maps</a>{f'<a href="{e(x["diag"])}" target="_blank" rel="noopener">Diagnóstico</a>' if x['diag'] else ''}</div>
 <div class="msg"><div class="mh"><b>1ª mensagem</b><button data-copy="m1">Copiar</button></div><pre id="m1">{e(x['msg1'])}</pre></div>
 {f'<details class="msg"><summary><b>Quando responder EU QUERO</b></summary><div class="mh"><span></span><button data-copy="m2">Copiar</button></div><pre id="m2">{e(x["msg2"])}</pre></details>' if x['msg2'] else ''}
+{f'<details class="msg"><summary><b>Acompanhamento: sistema da oficina</b></summary><div class="mh"><span></span><button data-copy="m3">Copiar</button></div><pre id="m3">{e(x["msg3"])}</pre></details>' if x['msg3'] else ''}
 </article>""")
     page = f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Abordagem · {len(cards)} empresas</title><style>
