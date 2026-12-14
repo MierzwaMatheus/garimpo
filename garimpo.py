@@ -270,6 +270,17 @@ def me_where(pf, perto):
 FOOD = re.compile(r"restaur|hamburg|burger|pizz|lanch|bar\b|boteco|pub\b|cervej|choper|chope|cafe|cafeteria|padaria|"
                   r"confeit|doce|sorvet|acai|açaí|sushi|japon|churras|grill|espeto|pastel|marmit|comida|cozinha|bistr|"
                   r"delivery|food|gastr|petisc|lanche|xis|cachorro|hot dog|tapioca|crepe|esfih|árabe|arabe|mexic|parrilla", re.I)
+AUTO = re.compile(r"mec[aâ]nic|oficina|auto ?center|funilar|auto ?el[eé]tric|pneu|borrach|retific|escapamento|suspens|alinhamento|moto|ve[ií]cul|autom", re.I)
+AUTO_CASE = "https://www.mmlo.app/portfolio/ramirez-oficina"
+AUTO_PROVA = ["Trabalho bastante com oficina: fiz a marca, o site e o sistema de ordens de serviço da Ramirez Oficina, e o sistema da Samurai, que é de motos.",
+              "Oficina é o que eu mais atendo: fiz a marca e o sistema da Ramirez Oficina e o sistema da Samurai, uma oficina de motos."]
+
+
+def is_auto(category="", row=None, name=""):
+    row = row or {}
+    return bool(AUTO.search(f"{category} {row.get('categories') or ''} {name}"))
+
+
 _profile_cache = {"m": None, "v": dict(PROFILE_DEFAULTS)}
 
 
@@ -325,8 +336,10 @@ def make_teaser(name, tags, rating, reviews, seed, category="", row=None):
     p4 = rnd.choice(["Preparei um diagnóstico totalmente gratuito do negócio de vocês. Quer receber?",
                      "Fiz um diagnóstico totalmente gratuito do negócio de vocês, com tudo que dá pra melhorar. Quer que eu te mande?"])
     p5 = "É só responder EU QUERO que eu te envio aqui mesmo."
-    return clean_msg("\n\n".join([rnd.choice(["Oi, tudo bem?", "Olá, tudo bem?", "Oi! Tudo bom?"]) + " " + (intro_me + " " + onde).strip(),
-                                   p2 + " " + p3, p4 + " " + p5]))
+    partes = [rnd.choice(["Oi, tudo bem?", "Olá, tudo bem?", "Oi! Tudo bom?"]) + " " + (intro_me + " " + onde).strip(), p2 + " " + p3]
+    if is_auto(category, row, name):
+        partes.append(rnd.choice(AUTO_PROVA) + f" Dá uma olhada: {AUTO_CASE}")
+    return clean_msg("\n\n".join(partes + [p4 + " " + p5]))
 
 
 def make_pitch(name, tags, rating, reviews, seed, category="", row=None):
@@ -386,8 +399,11 @@ def make_pitch(name, tags, rating, reviews, seed, category="", row=None):
                                  "Vocês já têm uma base boa no Google, o próximo passo é aparecer ainda mais nas buscas e nas respostas do ChatGPT."]))
     p4 = " ".join(dicas[:3])
 
+    auto = is_auto(category, row, name)
+    link = AUTO_CASE if auto else pf.get("me_link")
     p5 = (f"É exatamente com isso que eu trabalho: deixo o perfil do Google completo e monto um site próprio, rápido no celular e ligado ao Google Meu Negócio, onde o cliente já consegue {acao}."
-          + (f" Dá uma olhada em um trabalho meu: {pf['me_link']}" if pf.get("me_link") else ""))
+          + (" " + rnd.choice(AUTO_PROVA) if auto else "")
+          + (f" Dá uma olhada em um trabalho meu: {link}" if link else ""))
     p6 = rnd.choice(["Fica aqui a sugestão, e se em algum momento fizer sentido, estou à disposição pra ajudar. Valeu!",
                      "Deixo aqui a sugestão e fico à disposição se um dia quiser conversar. Um abraço!"])
     return clean_msg("\n\n".join([p1, p2 + " " + p3, p4, p5, p6]))
@@ -1536,7 +1552,10 @@ def write_diag(r):
     d, i = json.loads(r["data"]), json.loads(r["intel"])
     slug = r["diag_slug"] or diag_slug(r["key"], d.get("title", ""), d.get("category", ""))
     ai = json.loads(r["diag_ai"]) if r["diag_ai"] else None
-    page = diag.render(d, i, peers_of(d, r["key"]), profile(), ai=ai, logo=profile().get("me_logo", ""), city=city_of(d))
+    pf = profile()
+    if is_auto(d.get("category", ""), d, d.get("title", "")):
+        pf["me_link"] = AUTO_CASE
+    page = diag.render(d, i, peers_of(d, r["key"]), pf, ai=ai, logo=profile().get("me_logo", ""), city=city_of(d))
     os.makedirs(os.path.join(DIAG_DIR, slug), exist_ok=True)
     with open(os.path.join(DIAG_DIR, slug, "index.html"), "w") as f:
         f.write(page)

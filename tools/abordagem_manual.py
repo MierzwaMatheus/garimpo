@@ -4,7 +4,7 @@
 Uma ficha por empresa sem site próprio, na ordem do foco site + Google Meu Negócio, com link do
 WhatsApp, a 1ª mensagem e a mensagem do diagnóstico (botão de copiar) e o "enviado" guardado no navegador.
 
-Uso: python3 tools/abordagem_manual.py [saida.html]   (padrão: exports/abordagem.html)
+Uso: python3 tools/abordagem_manual.py [saida.html] [id da busca]   (padrão: exports/abordagem.html, todas as buscas)
 """
 import html, json, os, sqlite3, sys, urllib.parse
 
@@ -40,7 +40,9 @@ def main():
     c = sqlite3.connect(os.path.join(ROOT, "data", "garimpo.db"))
     c.row_factory = sqlite3.Row
     cards = []
-    for r in c.execute("SELECT key, data, intel, diag_slug FROM leads"):
+    hunt = sys.argv[2] if len(sys.argv) > 2 else None
+    sql = "SELECT key, data, intel, diag_slug FROM leads" + (" WHERE key IN (SELECT key FROM lead_hunts WHERE hunt_id=?)" if hunt else "")
+    for r in c.execute(sql, (int(hunt),) if hunt else ()):
         d, i = json.loads(r["data"]), json.loads(r["intel"])
         if i.get("site_kind") == "próprio" or i.get("closed") or not i.get("tel"):
             continue
